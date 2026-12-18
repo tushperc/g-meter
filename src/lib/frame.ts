@@ -74,6 +74,22 @@ export function yawRate(rotationRateDeg: Vec3, frame: CarFrame): number {
 }
 
 /**
+ * Car-body angular rates in rad/s from a device rotation-rate vector (deg/s).
+ *   roll  > 0  right side going down
+ *   pitch > 0  nose going up
+ *   yaw   > 0  turning left (anticlockwise from above)
+ * Rotating about +left tips the nose down, hence the minus sign on pitch.
+ */
+export function bodyRates(rotationRateDeg: Vec3, frame: CarFrame): { roll: number; pitch: number; yaw: number } {
+  const k = Math.PI / 180;
+  return {
+    roll: dot(rotationRateDeg, frame.forward) * k,
+    pitch: -dot(rotationRateDeg, frame.left) * k,
+    yaw: dot(rotationRateDeg, frame.up) * k,
+  };
+}
+
+/**
  * DeviceMotionEvent.rotationRate is {alpha, beta, gamma} = rotation about {z, x, y} in deg/s.
  * Re-order into an (x, y, z) vector.
  */

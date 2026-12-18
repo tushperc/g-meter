@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { haversine, distanceStep, speedOf, type Fix } from '../geo';
 import { timeAboveStep, summarise } from '../stats';
-import { toCsv, CSV_HEADER } from '../csv';
 import { Ring } from '../ring';
 
 describe('geo', () => {
@@ -36,19 +35,6 @@ describe('time above 0.3 g', () => {
     const s = summarise({ durationMs: 600_000, distanceM: 8000, peaks: { left: 0.4, right: 0.5, brake: 0.6, accel: 0.3 }, maxCombined: 0.62, bumps: 12, timeAboveMs: 60_000 });
     expect(s.bumpsPerKm).toBe(1.5);
     expect(s.timeAboveFraction).toBeCloseTo(0.1, 9);
-  });
-});
-
-describe('csv', () => {
-  it('formats rows, blanks for missing GPS', () => {
-    const csv = toCsv([
-      { t: 0.04, lat: 0.1234, lon: -0.5, vertPeak: 0.61, speed: 10, gpsLat: 51.5, gpsLon: -0.12, bump: true },
-      { t: 0.08, lat: 0, lon: 0, vertPeak: 0, speed: null, gpsLat: null, gpsLon: null, bump: false },
-    ]);
-    const lines = csv.trim().split('\n');
-    expect(lines[0]).toBe(CSV_HEADER);
-    expect(lines[1]).toBe('0.040,0.123,-0.500,0.610,36.0,51.500000,-0.120000,1');
-    expect(lines[2]).toBe('0.080,0.000,0.000,0.000,,,,0');
   });
 });
 

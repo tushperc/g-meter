@@ -6,7 +6,17 @@ Turns a phone into a car G-meter. It is an installable, offline PWA with no back
 - **Large numbers** for lateral and longitudinal g, plus session peaks for left, right, braking and acceleration.
 - **Vertical strip** with a bump counter (hits over 0.5 g, and hits per km).
 - **Mount check.** Lateral g is compared with GPS speed × gyro yaw rate, and the app warns you if the holder looks loose.
-- **Drive summary.** Shows peak g in each direction, bumps, time above 0.3 g, and a CSV export.
+- **Drive summary.** Shows peak g in each direction, a map of the route, speed, smoothness, best timers, bumps, time above 0.3 g, and a CSV export.
+
+There are three pages. Swipe between them or use the **G / Path / Drive** tabs:
+
+- **G:** the friction circle, live and peak g, and the bump strip.
+- **Path:** a HUD of the route you've driven, with an arrow at the car. Switch between **heading-up** (like car navigation) and **north-up**. Zoom from 150 m up to 25 km, or **Whole trip**. It's drawn from GPS alone, with no map tiles, so it works offline.
+- **Drive:**
+  - speed with max, average and moving time, and a compass **heading tape**
+  - a **smoothness** cup that slops over on harsh moves
+  - **roll and pitch** with the road's grade in %
+  - **performance timers**
 
 > ⚠️ Set it up while parked. Don't look at it while driving hard. Track days and passengers are what it's for.
 
@@ -14,7 +24,7 @@ Turns a phone into a car G-meter. It is an installable, offline PWA with no back
 
 ```bash
 npm install
-npm test          # 67 tests of the physics on synthetic signals
+npm test          # 107 tests of the physics on synthetic signals
 npm run dev       # https://<your-computer-ip>:5173 on your LAN
 npm run build     # production bundle + service worker in dist/
 npm run build:demo # sensor-free demo build in dist-demo/ (for sandboxed hosts)
@@ -106,7 +116,28 @@ All the physics lives in `src/lib/`. It is pure TypeScript, with no DOM, and is 
 | `peaks.ts` | Session peaks for left, right, braking and acceleration, worked out from the **filtered** signal. That way a pothole doesn't register as a 1.5 g corner. |
 | `bumps.ts` | Hit detector on the **raw** vertical channel. Threshold is 0.5 g, it re-arms at 0.3 g, with a 350 ms refractory period, so one pothole and its suspension ring-down count once. |
 | `mount.ts` | Mount check: compares measured lateral g with `speed × yaw / g`, using the residual RMS (around its mean, so road camber is ignored) and the correlation. |
+| `heading.ts` | Combines gyro yaw (smooth, but drifts) with GPS course (accurate, but once a second and lagging). |
+| `track.ts` | Projects GPS fixes to local metres, simplifies the route (Douglas–Peucker), and computes the heading-up and north-up projections. |
+| `attitude.ts` | Roll and pitch from the gyro and accelerometer, with the motion GPS can explain removed first. |
+| `smoothness.ts` | Jerk-based smoothness score and spill counter. |
+| `timers.ts` | Launch and stop timers, using speed combined from GPS and the accelerometer. |
+| `logstore.ts` | Compact column-by-column drive log and CSV export. |
 | `pipeline.ts` | Ties it together at the sensor rate: display values, trail, envelope data, the bump strip, a 25 Hz CSV log and the summary. |
+
+### Drive and Path page details
+
+- **Heading:** GPS course, corrected once a second while moving faster than 11 km/h. The gyro turns the arrow smoothly in between, so it follows a bend without waiting for the next fix.
+- **Path:** GPS fixes are projected onto a flat local map in metres, with one point every 4 m or more. On long drives, older parts of the route are simplified (Douglas–Peucker) to keep it under 12,000 points. The last 400 points are always kept at full detail.
+- **Roll and pitch:** a complementary filter combining the gyro (fast) with the accelerometer (slow, but no drift).
+  - *Roll:* the accelerometer is corrected continuously, after removing the cornering force (speed × yaw rate).
+  - *Pitch:* braking and hills look identical to an accelerometer, and GPS speed lags by up to a second. So pitch is corrected only once per GPS fix. The app compares the *average* accelerometer reading over the fix interval with GPS's change in speed over the same interval, and only when the acceleration was steady across two intervals in a row. Launches and stops therefore don't show up as hills.
+  - Both angles are relative to how the car sat when you tapped Zero, so zero on level ground.
+- **Smoothness:** passengers notice *changes* in acceleration (jerk) more than the acceleration itself. Score = 100 × e^(−RMS jerk / 0.25 g/s), over the last ~10 s ("now") and the whole trip. Time spent stopped isn't scored. A **spill** is counted whenever combined g goes over 0.35 g.
+- **Timers:**
+  - **Launches:** come to a stop for 1 s to arm the launch timers. Timing starts at the first sensor sample above 0.08 g, and you get 0–60 km/h, 0–100 km/h, and 402 m with its trap speed.
+  - **Speed:** GPS speed (about once a second) is combined with accelerometer integration at the sensor rate, with the hill's grade taken out first. Expect about ±0.2–0.3 s.
+  - **Stops:** any braking from above 30 km/h is measured: start speed, distance and peak g. A full stop that starts between 100 and 115 km/h is scaled to a 100–0 distance (distance ∝ v²).
+- **Long drives:** the 25 Hz log is stored as compact typed arrays, about 13 MB for 3 hours. Pages you aren't looking at stop redrawing, and the Path and Drive pages redraw at 30 fps. Keep the phone on a charger.
 
 **Sign conventions:** longitudinal is **+ when accelerating**. Lateral is **+ when the car accelerates to the left** (a left turn). These are the car's accelerations, not the force you feel. On the circle, up means accelerating and left means turning left.
 
@@ -114,7 +145,7 @@ All the physics lives in `src/lib/`. It is pure TypeScript, with no DOM, and is 
 - In tests, a solid mount shows 0.003 g of residual.
 - A holder rocking ±6° still passes. ±10° at 1.3 Hz is flagged.
 
-**CSV columns:** `t_s, lateral_g, longitudinal_g, vertical_peak_g, speed_kmh, latitude, longitude, bump`. Rows are at 25 Hz. `vertical_peak_g` is the largest raw vertical value since the previous row.
+**CSV columns:** `t_s, lateral_g, longitudinal_g, vertical_peak_g, speed_kmh, latitude, longitude, bump, heading_deg, roll_deg, pitch_deg, smooth_score`. Rows are at 25 Hz. `vertical_peak_g` is the largest raw vertical value since the previous row.
 
 ## Accessibility
 

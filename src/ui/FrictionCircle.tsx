@@ -10,13 +10,14 @@ const SECTORS = 72; // 5° bins for the g-g envelope
  * Layers: rings and axes · the session's grip envelope (max g reached in every direction)
  * · peak ticks on each axis · the 3 s trail · the live dot.
  */
-export function FrictionCircle({ pipeline, running, reduced }: { pipeline: Pipeline | null; running: boolean; reduced: boolean }) {
+export function FrictionCircle({ pipeline, running, reduced, active = true }: { pipeline: Pipeline | null; running: boolean; reduced: boolean; active?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const size = useCanvasSize(ref);
   const env = useRef({ p: null as Pipeline | null, epoch: -1, lastT: -Infinity, bins: new Float32Array(SECTORS) });
   const bg = useRef<{ canvas: HTMLCanvasElement; version: number } | null>(null);
 
   useFrame(() => {
+    if (!active) return; // off-screen page: save the battery
     const c = ref.current;
     const { w, h, dpr, version } = size.current;
     if (!c || !w) return;

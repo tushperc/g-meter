@@ -90,7 +90,7 @@ describe('pipeline: synthetic 18 s drive through an awkward mount at 100 Hz', ()
 
   it('writes a 25 Hz log and a coherent summary', () => {
     expect(pipe.log.length).toBeGreaterThan(18 * 25 - 3);
-    expect(pipe.log.filter((r) => r.bump).length).toBe(2);
+    expect(pipe.log.count('bump')).toBe(2);
     const s = pipe.summary();
     expect(s.durationMs).toBeCloseTo(17990, -1);
     expect(s.bumps).toBe(2);

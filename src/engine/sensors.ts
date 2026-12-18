@@ -70,7 +70,7 @@ export function watchGps(cb: (f: Fix) => void, onError: (msg: string) => void): 
     (p) => cb({
       tMs: performance.now(),
       lat: p.coords.latitude, lon: p.coords.longitude,
-      accuracy: p.coords.accuracy, speed: p.coords.speed,
+      accuracy: p.coords.accuracy, speed: p.coords.speed, heading: p.coords.heading,
     }),
     (e) => onError(e.code === e.PERMISSION_DENIED ? 'Location denied — no speed, distance or mount check' : 'GPS unavailable'),
     { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },

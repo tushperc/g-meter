@@ -7,11 +7,12 @@ const RANGE_G = 1.2;
 const THRESH = 0.5;
 
 /** Raw vertical g, last 10 s, newest on the right. Dashed lines at ±0.5 g; counted hits are marked. */
-export function BumpStrip({ pipeline, reduced }: { pipeline: Pipeline | null; reduced: boolean }) {
+export function BumpStrip({ pipeline, reduced, active = true }: { pipeline: Pipeline | null; reduced: boolean; active?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const size = useCanvasSize(ref);
 
   useFrame(() => {
+    if (!active) return; // off-screen page: save the battery
     const c = ref.current;
     const { w, h, dpr } = size.current;
     if (!c || !w) return;

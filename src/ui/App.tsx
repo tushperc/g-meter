@@ -1,21 +1,59 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Controller } from '../engine/controller';
 import { realSource, demoSource } from '../engine/source';
 import { FrictionCircle } from './FrictionCircle';
 import { BumpStrip } from './BumpStrip';
 import { CalSheet } from './CalSheet';
 import { Summary } from './Summary';
+import { PathView } from './PathView';
+import { DrivePage } from './DrivePage';
 import { useReducedMotion } from './hooks';
 import { g2, latLabel, lonLabel, duration } from './format';
+
+const PAGES = [{ id: 'g', label: 'G' }, { id: 'path', label: 'Path' }, { id: 'drive', label: 'Drive' }] as const;
+const PAGE_KEY = 'g-meter/page/v1';
+const loadPage = () => { try { return Math.max(0, Math.min(2, Number(localStorage.getItem(PAGE_KEY)) || 0)); } catch { return 0; } };
+
+/** React 18 has no typed `inert` prop; it passes the attribute through as a string. Hidden pages leave the tab order. */
+const inert = (on: boolean) => (on ? { inert: '' } : {}) as object;
 
 const isDemo = __DEMO_BUILD__ || new URLSearchParams(location.search).has('demo') || location.hash === '#demo';
 
 export function App() {
   const ctl = useMemo(() => new Controller(isDemo ? demoSource() : realSource), []);
+  // Demo builds expose the controller for debugging in the console.
+  if (isDemo) (window as unknown as { gmeter: Controller }).gmeter = ctl;
   const s = useSyncExternalStore(ctl.subscribe, ctl.getSnapshot);
   const reduced = useReducedMotion();
   const busy = s.cal.step === 'zero' || s.cal.step === 'forward';
   const pk = s.peaks;
+  const [page, setPage] = useState(loadPage);
+  const pagesRef = useRef<HTMLDivElement | null>(null);
+  const firstScroll = useRef(true);
+  const goTo = (i: number) => {
+    const el = pagesRef.current;
+    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: reduced ? 'auto' : 'smooth' });
+    setPage(i);
+    try { localStorage.setItem(PAGE_KEY, String(i)); } catch { /* ignore */ }
+  };
+  const onPagesScroll = () => {
+    const el = pagesRef.current;
+    if (!el || !el.clientWidth) return;
+    const i = Math.round(el.scrollLeft / el.clientWidth);
+    if (i !== page) { setPage(i); try { localStorage.setItem(PAGE_KEY, String(i)); } catch { /* ignore */ } }
+  };
+  const pagesMount = (el: HTMLDivElement | null) => {
+    pagesRef.current = el;
+    if (el && firstScroll.current) { firstScroll.current = false; requestAnimationFrame(() => { el.scrollLeft = page * el.clientWidth; }); }
+  };
+  const onTabKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const i = (page + (e.key === 'ArrowRight' ? 1 : PAGES.length - 1)) % PAGES.length;
+      goTo(i);
+      document.getElementById(`tab-${PAGES[i].id}`)?.focus();
+    }
+  };
 
   const a11ySummary = s.running
     ? `Lateral ${g2(s.lat)} g ${s.lat >= 0 ? 'left' : 'right'}, longitudinal ${g2(s.lon)} g ${s.lon >= 0 ? 'accelerating' : 'braking'}`
@@ -45,9 +83,10 @@ export function App() {
         </div>
       )}
 
-      <main className="cluster">
+      <main className="pages" ref={pagesMount} onScroll={onPagesScroll}>
+      <section className="page cluster" id="page-g" role="tabpanel" aria-labelledby="tab-g" {...inert(page !== 0)}>
         <div className="hero" role="img" aria-label={`Friction circle. ${a11ySummary}`}>
-          <FrictionCircle pipeline={ctl.pipeline} running={s.running} reduced={reduced} />
+          <FrictionCircle pipeline={ctl.pipeline} running={s.running} reduced={reduced} active={page === 0} />
           {!s.calibrated && !busy && (
             <ol className="hint">
               <li>Mount the phone firmly</li>
@@ -82,9 +121,26 @@ export function App() {
             <span>Vertical</span>
             <span><b>{s.bumps}</b> bumps{s.perKm !== null && <> · <b>{s.perKm.toFixed(1)}</b>/km</>}</span>
           </div>
-          <BumpStrip pipeline={ctl.pipeline} reduced={reduced} />
+          <BumpStrip pipeline={ctl.pipeline} reduced={reduced} active={page === 0} />
         </section>
+      </section>
+
+      <section className="page" id="page-path" role="tabpanel" aria-labelledby="tab-path" {...inert(page !== 1)}>
+        <PathView pipeline={ctl.pipeline} reduced={reduced} active={page === 1}
+          speedKmh={s.drive?.speedKmh ?? null} headingDeg={s.drive?.headingDeg ?? null} distanceM={s.drive?.distanceM ?? 0} />
+      </section>
+
+      <section className="page" id="page-drive" role="tabpanel" aria-labelledby="tab-drive" {...inert(page !== 2)}>
+        <DrivePage d={s.drive} live={{ lat: s.lat, lon: s.lon }} reduced={reduced} active={page === 2} />
+      </section>
       </main>
+
+      <div className="tabs" role="tablist" aria-label="Pages" onKeyDown={onTabKey}>
+        {PAGES.map((p, i) => (
+          <button key={p.id} id={`tab-${p.id}`} role="tab" className="tab" aria-selected={page === i} aria-controls={`page-${p.id}`}
+            tabIndex={page === i ? 0 : -1} onClick={() => goTo(i)}>{p.label}</button>
+        ))}
+      </div>
 
       <nav className="controls" aria-label="Controls">
         <button className="btn" onClick={() => void ctl.zero()} disabled={s.running || busy}>Zero</button>
@@ -102,7 +158,7 @@ export function App() {
         onClose={() => ctl.dismissCal()}
         onFlip={() => ctl.flipLateral()}
       />
-      {s.summary && <Summary s={s.summary} canExport={s.hasLog} onExport={() => void (__DEMO_BUILD__ ? ctl.copyCsv() : ctl.exportCsv())} exportLabel={__DEMO_BUILD__ ? 'Copy CSV' : 'Export CSV'} onClose={() => ctl.closeSummary()} />}
+      {s.summary && <Summary trip={s.summary} path={ctl.pipeline?.track.pts ?? []} canExport={s.hasLog} onExport={() => void (__DEMO_BUILD__ ? ctl.copyCsv() : ctl.exportCsv())} exportLabel={__DEMO_BUILD__ ? 'Copy CSV' : 'Export CSV'} onClose={() => ctl.closeSummary()} />}
     </div>
   );
 }

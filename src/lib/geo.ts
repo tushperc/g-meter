@@ -9,7 +9,11 @@ export function haversine(lat1: number, lon1: number, lat2: number, lon2: number
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
-export interface Fix { tMs: number; lat: number; lon: number; accuracy: number; speed: number | null }
+export interface Fix {
+  tMs: number; lat: number; lon: number; accuracy: number; speed: number | null;
+  /** GPS course over ground, degrees clockwise from true north; null when stationary or unsupported. */
+  heading?: number | null;
+}
 
 /**
  * Distance to add for a new GPS fix. Ignores poor fixes and implausible jumps

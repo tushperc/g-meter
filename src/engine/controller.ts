@@ -5,8 +5,11 @@ import { reject, sub, scale, norm, G0 } from '../lib/vec3';
 import { Pipeline } from '../lib/pipeline';
 import type { Peaks } from '../lib/peaks';
 import type { DriveSummary } from '../lib/stats';
+import type { DriveExtras } from '../lib/pipeline';
+import { type TimerPhase, type LaunchResult, type StopResult, timerPhase } from '../lib/timers';
+import { recentScore } from '../lib/smoothness';
+import { gradePct } from '../lib/attitude';
 import { bumpsPerKm } from '../lib/bumps';
-import { toCsv } from '../lib/csv';
 import type { Source } from './source';
 import { holdWakeLock } from './sensors';
 import { loadMount, saveMount, type StoredMount } from './storage';
@@ -17,6 +20,23 @@ export type Cal =
   | { step: 'forward'; peak: number }
   | { step: 'done'; message: string }
   | { step: 'error'; message: string };
+
+export interface DriveLive {
+  speedKmh: number | null;
+  headingDeg: number | null;
+  rollDeg: number | null;
+  pitchDeg: number | null;
+  gradePct: number | null;
+  smoothNow: number | null;
+  extras: DriveExtras;
+  distanceM: number;
+  phase: TimerPhase;
+  /** while a launch is being timed */ launchElapsedS: number | null;
+  lastLaunch: LaunchResult | null;
+  lastStop: StopResult | null;
+}
+
+export interface TripSummary { base: DriveSummary; extras: DriveExtras }
 
 export interface Snapshot {
   running: boolean;
@@ -33,8 +53,9 @@ export interface Snapshot {
   elapsedMs: number;
   mountWarning: boolean;
   notice: string | null;
-  summary: DriveSummary | null;
+  summary: TripSummary | null;
   hasLog: boolean;
+  drive: DriveLive | null;
 }
 
 const ZERO_MS = 3000;
@@ -75,11 +96,12 @@ export class Controller {
       peaks: p?.peaks ?? { left: 0, right: 0, brake: 0, accel: 0 },
       bumps: p?.bumps ?? 0,
       perKm: p ? bumpsPerKm(p.bumps, p.distanceM) : null,
-      speedKmh: p?.speed != null ? p.speed * 3.6 : null,
+      speedKmh: p && p.timers.hasFix ? p.timers.v * 3.6 : null,
       hz: p && p.samples > 40 ? p.sampleRate : null,
       elapsedMs: p ? p.summary().durationMs : 0,
       mountWarning: running && this.mountWarning(),
       hasLog: !!p && p.log.length > 0,
+      drive: p ? driveLive(p) : null,
     };
   }
 
@@ -237,7 +259,8 @@ export class Controller {
     this.stops.splice(0).forEach((s) => s());
     if (this.tick !== null) clearInterval(this.tick);
     this.tick = null;
-    this.emit({ summary: this.pipeline?.summary() ?? null });
+    const p = this.pipeline;
+    this.emit({ summary: p ? { base: p.summary(), extras: p.extras() } : null });
   }
 
   resetPeaks() { this.pipeline?.resetPeaks(); this.emit(); }
@@ -248,7 +271,7 @@ export class Controller {
   async copyCsv(): Promise<void> {
     if (!this.pipeline) return;
     try {
-      await navigator.clipboard.writeText(toCsv(this.pipeline.log));
+      await navigator.clipboard.writeText(this.pipeline.log.toCsv());
       this.emit({ notice: `Copied ${this.pipeline.log.length} CSV rows to the clipboard.` });
     } catch {
       this.emit({ notice: 'Clipboard blocked here — use the installed app to export CSV.' });
@@ -258,7 +281,7 @@ export class Controller {
   async exportCsv(): Promise<void> {
     if (!this.pipeline) return;
     const name = `g-meter-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`;
-    const blob = new Blob([toCsv(this.pipeline.log)], { type: 'text/csv' });
+    const blob = new Blob([this.pipeline.log.toCsv()], { type: 'text/csv' });
     const file = new File([blob], name, { type: 'text/csv' });
     // Share sheet on phones (saves to Files / Drive); fall back to a download.
     if (navigator.canShare?.({ files: [file] })) {
@@ -273,6 +296,26 @@ export class Controller {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
+}
+
+function driveLive(p: Pipeline): DriveLive {
+  const a = p.attitude;
+  const r2d = 180 / Math.PI;
+  const L = p.timers.launch;
+  return {
+    speedKmh: p.timers.hasFix ? p.timers.v * 3.6 : null,
+    headingDeg: p.heading.deg,
+    rollDeg: a.init ? a.roll * r2d : null,
+    pitchDeg: a.init ? a.pitch * r2d : null,
+    gradePct: a.init ? gradePct(a.pitch) : null,
+    smoothNow: recentScore(p.smooth),
+    extras: p.extras(),
+    distanceM: p.distanceM,
+    phase: timerPhase(p.timers),
+    launchElapsedS: L && p.timers.prevT !== null ? (p.timers.prevT - L.t0) / 1000 : null,
+    lastLaunch: p.timers.lastLaunch,
+    lastStop: p.timers.lastStop,
+  };
 }
 
 /** GPS speed change across a time window, or null without data either side. */
