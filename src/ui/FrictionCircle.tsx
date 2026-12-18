@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import type { Pipeline } from '../lib/pipeline';
-import { C, NUM_FONT, useCanvasSize, useFrame } from './hooks';
+import { C, NUM_FONT, NUM_STRETCH, useCanvasSize, useFrame } from './hooks';
 
 const MAX_G = 1.25; // dot clamps here; the outer ring is 1 g
 const SECTORS = 72; // 5° bins for the g-g envelope
@@ -25,7 +25,7 @@ export function FrictionCircle({ pipeline, running, reduced, active = true }: { 
     const s = Math.min(w, h);
     const cx = w / 2, cy = h / 2;
     // 1 g ring radius: leave room for the 1.25 g bezel (+6 px) and the axis labels outside it.
-    const R = (s / 2 - 6 - Math.max(22, s * 0.06)) / MAX_G;
+    const R = (s / 2 - 14 - Math.max(22, s * 0.06)) / MAX_G;
     const px = (lat: number) => cx - lat * R; // lat > 0 = left
     const py = (lon: number) => cy - lon * R; // lon > 0 = accelerating = up
 
@@ -66,9 +66,9 @@ export function FrictionCircle({ pipeline, running, reduced, active = true }: { 
         if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.closePath();
-      ctx.fillStyle = 'rgba(255,178,30,0.07)';
+      ctx.fillStyle = 'rgba(63,224,255,0.07)';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,178,30,0.45)';
+      ctx.strokeStyle = 'rgba(63,224,255,0.45)';
       ctx.lineWidth = 1.25;
       ctx.stroke();
     }
@@ -102,7 +102,7 @@ export function FrictionCircle({ pipeline, running, reduced, active = true }: { 
         const { x, y } = clampXY(px(tr.get(1, i)), py(tr.get(2, i)), cx, cy, MAX_G * R);
         if (!Number.isNaN(prevX)) {
           const f = 1 - age / win;
-          ctx.strokeStyle = reduced ? 'rgba(255,178,30,0.35)' : `rgba(255,178,30,${(0.05 + 0.6 * f * f).toFixed(3)})`;
+          ctx.strokeStyle = reduced ? 'rgba(63,224,255,0.35)' : `rgba(63,224,255,${(0.05 + 0.6 * f * f).toFixed(3)})`;
           ctx.lineWidth = reduced ? 2 : 1 + 3 * f;
           ctx.beginPath(); ctx.moveTo(prevX, prevY); ctx.lineTo(x, y); ctx.stroke();
         }
@@ -124,11 +124,13 @@ function clampXY(x: number, y: number, cx: number, cy: number, r: number) {
 function drawDot(ctx: CanvasRenderingContext2D, x: number, y: number, live: boolean) {
   ctx.save();
   if (live) {
-    ctx.fillStyle = 'rgba(255,178,30,0.18)';
+    ctx.fillStyle = 'rgba(63,224,255,0.18)';
     ctx.beginPath(); ctx.arc(x, y, 18, 0, Math.PI * 2); ctx.fill();
   }
-  ctx.fillStyle = live ? C.amber : '#5A5C62';
+  ctx.fillStyle = live ? C.cyan : C.off;
+  if (live) { ctx.shadowColor = C.cyan; ctx.shadowBlur = 14; }
   ctx.beginPath(); ctx.arc(x, y, 8.5, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
   ctx.strokeStyle = C.bg; ctx.lineWidth = 2; ctx.stroke();
   ctx.restore();
 }
@@ -142,7 +144,7 @@ function drawStatic(w: number, h: number, dpr: number, cx: number, cy: number, R
 
   // Machined bezel: a faint radial wash and a crisp outer edge just beyond 1.25 g.
   const g = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.3);
-  g.addColorStop(0, '#15171B'); g.addColorStop(1, '#0C0D10');
+  g.addColorStop(0, '#0F161F'); g.addColorStop(1, '#070A0E');
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.arc(cx, cy, R * MAX_G + 6, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = C.line; ctx.lineWidth = 1;
@@ -153,7 +155,7 @@ function drawStatic(w: number, h: number, dpr: number, cx: number, cy: number, R
     const a = (d * Math.PI) / 180;
     const major = d % 45 === 0;
     const r0 = R * MAX_G + 6 - (major ? 10 : 5);
-    ctx.strokeStyle = major ? '#5B5E66' : '#30333A';
+    ctx.strokeStyle = major ? '#3E5163' : '#1E2935';
     ctx.lineWidth = major ? 1.5 : 1;
     ctx.beginPath();
     ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
@@ -170,15 +172,29 @@ function drawStatic(w: number, h: number, dpr: number, cx: number, cy: number, R
 
   // Rings
   for (const r of [0.25, 0.5, 0.75, 1]) {
-    ctx.strokeStyle = r === 1 ? '#6A6D75' : C.ring;
+    ctx.strokeStyle = r === 1 ? '#4E6274' : C.ring;
     ctx.lineWidth = r === 1 ? 2 : 1;
     ctx.setLineDash(r === 1 ? [] : [2, 4]);
     ctx.beginPath(); ctx.arc(cx, cy, R * r, 0, Math.PI * 2); ctx.stroke();
   }
   ctx.setLineDash([]);
 
+  // HUD frame: four cyan arcs just outside the bezel, broken at the axes, with a soft glow.
+  const hud = R * MAX_G + 11;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(63,224,255,0.55)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.shadowColor = 'rgba(63,224,255,0.6)'; ctx.shadowBlur = 8;
+  for (let q = 0; q < 4; q++) {
+    const a0 = (q * Math.PI) / 2 + 0.16, a1 = ((q + 1) * Math.PI) / 2 - 0.16;
+    ctx.beginPath(); ctx.arc(cx, cy, hud, a0, a1); ctx.stroke();
+  }
+  // The 1 g ring glows faintly: it is the line that matters.
+  ctx.strokeStyle = 'rgba(63,224,255,0.35)'; ctx.lineWidth = 1; ctx.shadowBlur = 6;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+
   // Ring labels along the 45° diagonal, upper-right
-  ctx.font = `500 ${Math.max(12, R * 0.075)}px ${NUM_FONT}`;
+  ctx.font = `500 ${NUM_STRETCH} ${Math.max(12, R * 0.075)}px ${NUM_FONT}`;
   ctx.fillStyle = C.faint;
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   for (const r of [0.25, 0.5, 0.75, 1]) {
@@ -188,10 +204,10 @@ function drawStatic(w: number, h: number, dpr: number, cx: number, cy: number, R
 
   // Axis labels, sitting outside the bezel
   const lab = Math.max(12, R * 0.08);
-  ctx.font = `600 ${lab}px ${NUM_FONT}`;
+  ctx.font = `600 ${NUM_STRETCH} ${lab}px ${NUM_FONT}`;
   ctx.fillStyle = C.muted;
   ctx.textAlign = 'center';
-  const edge = R * MAX_G + 6;
+  const edge = R * MAX_G + 14;
   ctx.textBaseline = 'bottom'; ctx.fillText('ACCEL', cx, cy - edge - 4);
   ctx.textBaseline = 'top'; ctx.fillText('BRAKE', cx, cy + edge + 4);
   ctx.textBaseline = 'middle';

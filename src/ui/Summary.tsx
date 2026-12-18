@@ -79,9 +79,9 @@ function draw(c: HTMLCanvasElement | null, pts: readonly Pt[]) {
     const pad = 14, k = Math.min((r.width - 2 * pad) / Math.max(1, maxX - minX), (r.height - 2 * pad) / Math.max(1, maxY - minY));
     const ox = (r.width - (maxX - minX) * k) / 2, oy = (r.height - (maxY - minY) * k) / 2;
     const X = (p: Pt) => ox + (p.x - minX) * k, Y = (p: Pt) => r.height - oy - (p.y - minY) * k;
-    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = C.amber; ctx.lineWidth = 3;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = C.cyan; ctx.lineWidth = 3;
     ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p)))); ctx.stroke();
     ctx.strokeStyle = C.text; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(X(pts[0]), Y(pts[0]), 5, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = C.amber; ctx.beginPath(); ctx.arc(X(pts[pts.length - 1]), Y(pts[pts.length - 1]), 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = C.cyan; ctx.beginPath(); ctx.arc(X(pts[pts.length - 1]), Y(pts[pts.length - 1]), 5, 0, Math.PI * 2); ctx.fill();
 }

@@ -47,13 +47,18 @@ export function useFrame(draw: () => void, minIntervalMs = 0) {
 }
 
 export const C = {
-  bg: '#0A0B0D',
-  line: '#26282D',
-  ring: '#3A3D44',
-  text: '#EDEBE5',
-  muted: '#A6A49D',
-  faint: '#8E8C85',
-  amber: '#FFB21E',
-  red: '#FF6A57',
+  bg: '#05070A',
+  panel: '#0B1017',
+  line: '#1B2531',
+  ring: '#2B3949',
+  text: '#E9F1F7',
+  muted: '#9FB0BF',
+  faint: '#7F91A1',
+  cyan: '#3FE0FF',
+  red: '#FF5A5F',
+  green: '#59F0A8',
+  off: '#4A5866',
 };
-export const NUM_FONT = '"Barlow Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif';
+/** Canvas font shorthand puts the stretch before the size: `${w} ${NUM_STRETCH} ${px}px ${NUM_FONT}`. */
+export const NUM_STRETCH = 'semi-condensed';
+export const NUM_FONT = '"Saira Variable", "Saira", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif';

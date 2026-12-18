@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { Pipeline } from '../lib/pipeline';
 import { project, niceDistance, type Pt } from '../lib/track';
 import { compassPoint } from '../lib/heading';
-import { C, NUM_FONT, useCanvasSize, useFrame } from './hooks';
+import { C, NUM_FONT, NUM_STRETCH, useCanvasSize, useFrame } from './hooks';
 
 type Mode = 'heading' | 'north';
 /** Radius of the outer range ring, in metres. 0 = fit the whole trip. */
@@ -73,12 +73,12 @@ export function PathView({ pipeline, reduced, speedKmh, headingDeg, distanceM, a
     const ringM = niceDistance(rangeM / 2);
     ctx.lineWidth = 1;
     for (let k = 1; k * ringM <= rangeM * 1.6; k++) {
-      ctx.strokeStyle = k % 2 ? '#2B2E34' : '#3A3D44';
+      ctx.strokeStyle = k % 2 ? '#18222D' : '#2B3949';
       ctx.setLineDash([2, 5]);
       ctx.beginPath(); ctx.arc(anchorPx.x, anchorPx.y, k * ringM * scale, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.setLineDash([]);
-    ctx.font = `500 12px ${NUM_FONT}`;
+    ctx.font = `500 ${NUM_STRETCH} 12px ${NUM_FONT}`;
     ctx.fillStyle = C.faint;
     ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
     ctx.fillText(fmtDist(ringM), anchorPx.x + ringM * scale * 0.7071 + 4, anchorPx.y - ringM * scale * 0.7071 - 2);
@@ -86,7 +86,7 @@ export function PathView({ pipeline, reduced, speedKmh, headingDeg, distanceM, a
     if (pts.length > 1) {
       // Whole trail, muted; the most recent ~150 points in amber, brightening towards the car.
       ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-      ctx.strokeStyle = '#6A6D75'; ctx.lineWidth = 3;
+      ctx.strokeStyle = '#4E6274'; ctx.lineWidth = 3;
       ctx.beginPath();
       pts.forEach((p, i) => { const q = P(p); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
       ctx.stroke();
@@ -94,7 +94,7 @@ export function PathView({ pipeline, reduced, speedKmh, headingDeg, distanceM, a
       for (let i = pts.length - recent; i < pts.length; i++) {
         const a = P(pts[i - 1]), b = P(pts[i]);
         const f = 1 - (pts.length - 1 - i) / recent;
-        ctx.strokeStyle = `rgba(255,178,30,${(0.25 + 0.75 * f).toFixed(3)})`;
+        ctx.strokeStyle = `rgba(63,224,255,${(0.25 + 0.75 * f).toFixed(3)})`;
         ctx.lineWidth = 3 + 2 * f;
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
       }
@@ -102,7 +102,7 @@ export function PathView({ pipeline, reduced, speedKmh, headingDeg, distanceM, a
       const s0 = P(pts[0]);
       ctx.strokeStyle = C.text; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(s0.x, s0.y, 6, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = C.muted; ctx.font = `600 12px ${NUM_FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = C.muted; ctx.font = `600 ${NUM_STRETCH} 12px ${NUM_FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       ctx.fillText('START', s0.x + 10, s0.y);
     }
 
@@ -112,10 +112,10 @@ export function PathView({ pipeline, reduced, speedKmh, headingDeg, distanceM, a
       const ang = effMode === 'heading' ? 0 : (heading * Math.PI) / 180;
       ctx.save();
       ctx.translate(q.x, q.y); ctx.rotate(ang);
-      if (!reduced) { ctx.fillStyle = 'rgba(255,178,30,0.16)'; ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill(); }
+      if (!reduced) { ctx.fillStyle = 'rgba(63,224,255,0.16)'; ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill(); }
       ctx.beginPath();
       ctx.moveTo(0, -18); ctx.lineTo(12, 13); ctx.lineTo(0, 6); ctx.lineTo(-12, 13); ctx.closePath();
-      ctx.fillStyle = C.amber; ctx.fill();
+      ctx.fillStyle = C.cyan; ctx.fill();
       ctx.strokeStyle = C.bg; ctx.lineWidth = 2; ctx.stroke();
       ctx.restore();
     } else {
@@ -127,9 +127,9 @@ export function PathView({ pipeline, reduced, speedKmh, headingDeg, distanceM, a
     const nx = w - 30, ny = 30;
     const na = effMode === 'heading' ? (-heading * Math.PI) / 180 : 0;
     ctx.save(); ctx.translate(nx, ny); ctx.rotate(na);
-    ctx.strokeStyle = '#3A3D44'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#2B3949'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = C.red; ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(5, -3); ctx.lineTo(-5, -3); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = C.text; ctx.font = `700 13px ${NUM_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = C.text; ctx.font = `700 ${NUM_STRETCH} 13px ${NUM_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('N', 0, 6);
     ctx.restore();
   }, reduced ? 250 : 33);

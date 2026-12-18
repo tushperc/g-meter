@@ -18,7 +18,7 @@ const shots = [
 for (const [file, size, pad] of shots) {
   await page.setViewportSize({ width: size, height: size });
   const inner = pad ? svg.replace('rx="112"', 'rx="0"') : svg;
-  await page.setContent(`<html><body style="margin:0;background:#0a0b0d">
+  await page.setContent(`<html><body style="margin:0;background:#05070a">
     <div style="width:${size}px;height:${size}px;display:grid;place-items:center">
       <div style="width:${size * (1 - 2 * pad)}px;height:${size * (1 - 2 * pad)}px">${inner.replace('<svg ', '<svg width="100%" height="100%" ')}</div>
     </div></body></html>`);

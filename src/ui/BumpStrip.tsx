@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import type { Pipeline } from '../lib/pipeline';
-import { C, NUM_FONT, useCanvasSize, useFrame } from './hooks';
+import { C, NUM_FONT, NUM_STRETCH, useCanvasSize, useFrame } from './hooks';
 
 const WINDOW_MS = 10_000;
 const RANGE_G = 1.2;
@@ -24,12 +24,12 @@ export function BumpStrip({ pipeline, reduced, active = true }: { pipeline: Pipe
 
     ctx.strokeStyle = C.line; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
-    ctx.setLineDash([3, 4]); ctx.strokeStyle = '#4A4D55';
+    ctx.setLineDash([3, 4]); ctx.strokeStyle = '#2E3C4C';
     ctx.beginPath();
     ctx.moveTo(0, yOf(THRESH)); ctx.lineTo(w, yOf(THRESH));
     ctx.moveTo(0, yOf(-THRESH)); ctx.lineTo(w, yOf(-THRESH));
     ctx.stroke(); ctx.setLineDash([]);
-    ctx.font = `500 11px ${NUM_FONT}`; ctx.fillStyle = C.faint; ctx.textBaseline = 'bottom';
+    ctx.font = `500 ${NUM_STRETCH} 11px ${NUM_FONT}`; ctx.fillStyle = C.faint; ctx.textBaseline = 'bottom';
     ctx.fillText('0.5 g', 4, yOf(THRESH) - 1);
 
     const p = pipeline;
@@ -48,7 +48,7 @@ export function BumpStrip({ pipeline, reduced, active = true }: { pipeline: Pipe
     }
     ctx.stroke();
 
-    ctx.fillStyle = C.amber;
+    ctx.fillStyle = C.cyan;
     for (let i = 0; i < p.hits.size; i++) {
       const t = p.hits.get(0, i);
       if (now - t > WINDOW_MS) continue;
